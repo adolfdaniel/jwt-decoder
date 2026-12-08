@@ -1,0 +1,12 @@
+{
+  "name": "offline-jwt-decoder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A dependency-free JWT decoder that runs offline in your browser.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

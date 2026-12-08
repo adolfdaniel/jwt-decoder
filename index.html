@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>JWT / Offline decoder</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: ui-sans-serif, system-ui, sans-serif;
+      background: #101413;
+      color: #e8eee9;
+      --muted: #a3b2a8;
+      --line: #303c34;
+      --accent: #c6f58a;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; }
+    main { max-width: 1180px; margin: auto; padding: 48px 28px 32px; }
+    .eyebrow, .badge, h2, button, .label, footer {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    .topline, .panel-heading, .actions { display: flex; align-items: center; gap: 12px; }
+    .topline, .panel-heading { justify-content: space-between; }
+    .eyebrow { color: var(--muted); font-size: 13px; letter-spacing: .12em; }
+    .badge { color: var(--accent); border: 1px solid #536a3d; padding: 8px 12px; font-size: 12px; }
+    h1 { font-size: clamp(42px, 7vw, 78px); font-weight: 500; letter-spacing: -.065em; margin: 42px 0 14px; line-height: 1.05; }
+    h1 span { color: var(--accent); }
+    .intro { color: var(--muted); line-height: 1.7; max-width: 680px; margin: 0 0 32px; }
+    .panel { background: #171d19; border: 1px solid var(--line); min-width: 0; }
+    .panel-heading { min-height: 58px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    h2 { font-size: 13px; font-weight: 500; margin: 0; letter-spacing: .05em; }
+    .number { color: var(--accent); margin-right: 12px; }
+    button { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 8px 12px; cursor: pointer; font-size: 12px; }
+    button:hover { color: var(--accent); border-color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    textarea { display: block; width: 100%; min-height: 170px; resize: vertical; border: 0; background: transparent; color: #dcddb7; padding: 20px; font: 14px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    textarea::placeholder { color: #7d8d82; }
+    textarea:focus-visible { outline-offset: -3px; }
+    .status { margin: 16px 0 24px; color: var(--muted); font-size: 13px; line-height: 1.6; min-height: 21px; }
+    .status[data-state="error"] { color: #ffb5a7; }
+    .status[data-state="decoded"] { color: var(--accent); }
+    .outputs { display: grid; grid-template-columns: 1fr 1.35fr; gap: 20px; }
+    .label { font-size: 11px; color: var(--muted); }
+    pre { margin: 0; padding: 20px; min-height: 200px; white-space: pre-wrap; overflow-wrap: anywhere; font: 14px/1.8 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    #header-output { color: #a8c9fa; }
+    #payload-output { color: #dcc2f4; }
+    .claims { margin-top: 20px; }
+    dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 14px 24px; margin: 0; padding: 20px; font-size: 13px; line-height: 1.7; }
+    dt { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .notice { color: #d3c59c; background: #24231b; border-left: 2px solid #ab9859; padding: 16px 20px; font-size: 13px; line-height: 1.7; margin-top: 24px; }
+    footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 32px; color: var(--muted); font-size: 11px; line-height: 1.8; }
+    [hidden] { display: none !important; }
+    @media (max-width: 700px) {
+      main { padding: 24px 16px; }
+      .outputs { grid-template-columns: 1fr; }
+      .badge { font-size: 10px; }
+      .panel-heading { padding: 12px 16px; }
+      dl { grid-template-columns: 1fr; gap: 4px; }
+      dd { margin-bottom: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="topline">
+      <div class="eyebrow">JWT / INSPECTOR</div>
+      <div class="badge">LOCAL ONLY / OFFLINE</div>
+    </div>
+    <h1>Your token.<br><span>Your machine.</span></h1>
+    <p class="intro">Inspect a JWT without sending it anywhere. Everything runs in this file, in your browser. No downloads, dependencies, analytics, or saved tokens.</p>
+
+    <section class="panel" aria-labelledby="token-label">
+      <div class="panel-heading">
+        <h2><label id="token-label" for="token"><span class="number">01</span>ENCODED TOKEN</label></h2>
+        <div class="actions">
+          <button id="sample" type="button">Load example</button>
+          <button id="clear" type="button">Clear</button>
+        </div>
+      </div>
+      <textarea id="token" placeholder="Paste a JWT or Bearer token here..." spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" translate="no" aria-describedby="status privacy-note"></textarea>
+    </section>
+    <p id="status" class="status" role="status" aria-live="polite">Ready. Paste a token to inspect its contents.</p>
+
+    <div class="outputs">
+      <section class="panel" aria-labelledby="header-label">
+        <div class="panel-heading">
+          <h2 id="header-label"><span class="number">02</span>HEADER</h2>
+          <span class="label">BASE64URL / JSON</span>
+        </div>
+        <pre id="header-output">Waiting for a token...</pre>
+      </section>
+      <section class="panel" aria-labelledby="payload-label">
+        <div class="panel-heading">
+          <h2 id="payload-label"><span class="number">03</span>PAYLOAD</h2>
+          <span class="label">BASE64URL / JSON</span>
+        </div>
+        <pre id="payload-output">Waiting for a token...</pre>
+      </section>
+    </div>
+
+    <section id="claims-panel" class="panel claims" aria-labelledby="claims-label" hidden>
+      <div class="panel-heading">
+        <h2 id="claims-label"><span class="number">04</span>CLAIM DETAILS</h2>
+        <span class="label">UNVERIFIED VALUES</span>
+      </div>
+      <dl id="claims"></dl>
+    </section>
+
+    <aside class="notice">Decode only. Signatures are not verified. Anyone can create these claims; do not use this output to authorize access. Signed JWTs are encoded, not encrypted. Encrypted tokens (JWE) are not supported.</aside>
+    <footer id="privacy-note">
+      <span>No network access. No browser storage. Clear the token when finished.</span>
+      <span>ONE FILE. ZERO DEPENDENCIES.</span>
+    </footer>
+    <noscript><p>Enable JavaScript to decode tokens locally.</p></noscript>
+  </main>
+  <script>
+    "use strict";
+
+    const tokenInput = document.getElementById("token");
+    const status = document.getElementById("status");
+    const headerOutput = document.getElementById("header-output");
+    const payloadOutput = document.getElementById("payload-output");
+    const claimsPanel = document.getElementById("claims-panel");
+    const claimsOutput = document.getElementById("claims");
+    const MAX_TOKEN_LENGTH = 100000;
+
+    function decodeJsonSegment(segment, label) {
+      if (!segment || !/^[A-Za-z0-9_-]+$/.test(segment) || segment.length % 4 === 1) {
+        throw new Error(label + " is not valid unpadded Base64URL.");
+      }
+      let value;
+      try {
+        const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+        const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
+        const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+        value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+      } catch {
+        throw new Error(label + " must contain valid UTF-8 JSON.");
+      }
+      if (value === null || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error(label + " must be a JSON object.");
+      }
+      return value;
+    }
+
+    function decodeToken(input) {
+      const token = input.trim().replace(/^Bearer\s+/i, "");
+      if (token.length > MAX_TOKEN_LENGTH) {
+        throw new Error("Token is too large. The limit is 100,000 characters.");
+      }
+      const parts = token.split(".");
+      if (parts.length === 5) {
+        throw new Error("This is an encrypted token (JWE). This decoder only supports three-part JWTs.");
+      }
+      if (parts.length !== 3) {
+        throw new Error("Expected three segments: header.payload.signature.");
+      }
+      const header = decodeJsonSegment(parts[0], "Header");
+      const payload = decodeJsonSegment(parts[1], "Payload");
+      if (typeof header.alg !== "string" || !header.alg.trim()) {
+        throw new Error("Header must include an alg string.");
+      }
+      if (header.b64 === false) {
+        throw new Error("Unencoded JWS payloads (b64: false) are not supported.");
+      }
+      if (!/^[A-Za-z0-9_-]*$/.test(parts[2]) || parts[2].length % 4 === 1) {
+        throw new Error("Signature is not valid unpadded Base64URL.");
+      }
+      if (header.alg === "none" && parts[2]) {
+        throw new Error("An unsigned token (alg: none) must have an empty signature.");
+      }
+      if (header.alg !== "none" && !parts[2]) {
+        throw new Error("This token declares a signing algorithm but has no signature.");
+      }
+      return { header, payload };
+    }
+
+    function addClaim(name, value) {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = name;
+      detail.textContent = value;
+      claimsOutput.append(term, detail);
+    }
+
+    function renderClaims(payload) {
+      const now = Date.now() / 1000;
+      for (const [claim, label] of [["exp", "Expires"], ["nbf", "Not before"], ["iat", "Issued at"]]) {
+        if (!Object.hasOwn(payload, claim)) continue;
+        const value = payload[claim];
+        const date = new Date(typeof value === "number" ? value * 1000 : NaN);
+        if (!Number.isFinite(value) || !Number.isFinite(date.getTime())) {
+          addClaim(claim, "Invalid NumericDate: expected a number of seconds since the Unix epoch.");
+          continue;
+        }
+        let note = "";
+        if (claim === "exp") note = value <= now ? " / Expired" : " / Not expired";
+        if (claim === "nbf") note = value > now ? " / Not yet active" : " / Time reached";
+        if (claim === "iat" && value > now) note = " / In the future";
+        addClaim(claim, label + ": " + date.toISOString() + note);
+      }
+      for (const [claim, label] of [["iss", "Issuer"], ["sub", "Subject"], ["aud", "Audience"]]) {
+        if (Object.hasOwn(payload, claim)) {
+          addClaim(claim, label + ": " + JSON.stringify(payload[claim]));
+        }
+      }
+      claimsPanel.hidden = claimsOutput.children.length === 0;
+    }
+
+    function render() {
+      headerOutput.textContent = "Waiting for a token...";
+      payloadOutput.textContent = "Waiting for a token...";
+      claimsOutput.replaceChildren();
+      claimsPanel.hidden = true;
+      status.dataset.state = "";
+      if (!tokenInput.value.trim()) {
+        status.textContent = "Ready. Paste a token to inspect its contents.";
+        return;
+      }
+      try {
+        const { header, payload } = decodeToken(tokenInput.value);
+        headerOutput.textContent = JSON.stringify(header, null, 2);
+        payloadOutput.textContent = JSON.stringify(payload, null, 2);
+        renderClaims(payload);
+        status.dataset.state = "decoded";
+        status.textContent = header.alg === "none"
+          ? "Decoded unsigned token (alg: none). No signature or authenticity protection."
+          : "Decoded. Signature NOT verified; claims are untrusted.";
+      } catch (error) {
+        status.dataset.state = "error";
+        status.textContent = error.message;
+      }
+    }
+
+    tokenInput.addEventListener("input", render);
+    document.getElementById("clear").addEventListener("click", () => {
+      tokenInput.value = "";
+      render();
+      tokenInput.focus();
+    });
+    document.getElementById("sample").addEventListener("click", () => {
+      const encode = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+      tokenInput.value = encode({ alg: "none", typ: "JWT" }) + "." + encode({
+        sub: "example-user",
+        name: "Local example",
+        iss: "offline-demo",
+        iat: 1700000000,
+        exp: 1700003600
+      }) + ".";
+      render();
+    });
+    // Discard restored form values, including when returning from the back/forward cache.
+    window.addEventListener("pageshow", () => {
+      tokenInput.value = "";
+      render();
+    });
+    window.addEventListener("pagehide", () => {
+      tokenInput.value = "";
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
