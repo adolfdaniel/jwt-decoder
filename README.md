@@ -1,7 +1,10 @@
 # Offline JWT decoder
 
-A single-file JWT inspector. Open `index.html` directly in your browser;
-no server, installation, internet connection, or build step is needed.
+A single-file JWT inspector.
+
+- **Online:** <https://adolfdaniel.github.io/jwt-decoder/>
+- **Offline:** download `index.html` and open it directly in your browser. No
+  server, installation, internet connection, or build step is needed.
 
 ## Features
 
@@ -18,6 +21,10 @@ analytics, remote fonts, or external scripts. A Content Security Policy blocks
 network connections and external resources. It never follows token-supplied URLs
 or fetches public keys. Tokens are held in page memory; the application clears
 its input and results on page hide/show, including back/forward navigation.
+
+Decoding happens entirely in your browser in both versions. Loading the online
+version does contact GitHub Pages, which may log visitor IP addresses. To avoid
+that, use a local copy of `index.html`.
 
 This is **decoding, not signature verification**. Displayed claims are untrusted,
 even when the token is not expired. Time annotations use your computer's clock.
@@ -38,6 +45,9 @@ Node.js 22 or later is needed only to run the tests:
 ```sh
 npm test
 ```
+
+GitHub Pages serves the root of `main`, and every push to `main` redeploys the
+site. Deployment does not run the tests, so run them before pushing.
 
 WASM is unnecessary: decoding uses native Base64URL conversion, `TextDecoder`,
 and `JSON.parse`. Signature verification could later use the browser's Web Crypto
